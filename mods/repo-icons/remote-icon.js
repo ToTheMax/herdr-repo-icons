@@ -1,49 +1,69 @@
-// A repo's own icon, read on the space's machine through herdr-core:
-// .herdr/icon.{svg,png} in the space's folder or repo root, else icon.{svg,png} in the repo root.
-// The file comes from another machine, so it is treated as untrusted: size-capped,
+// The icons a repo carries, read on the space's machine through herdr-core:
+//   .herdr/icons/<space name>.{svg,png}   one per space name (in the space's folder or repo root)
+//   .herdr/icon.{svg,png}                 the repo's own (space's folder, then repo root)
+//   icon.{svg,png}                        the repo's own (repo root)
+// The files come from another machine, so they are treated as untrusted: size-capped,
 // SVGs without scripts, event handlers or outside references, and shown only through image().
 
 import { exec, writeTextFile, appHome } from "herdr";
 
 const MAX_BYTES = 256 * 1024;
-const CACHE = "mods/repo-icons/cache";
+const MAX_NAMED = 64;
+// Outside the mod's folder: writing there would reload the mod.
+const CACHE = ".cache/repo-icons";
+const MARK = "--herdr-repo-icons--";
 
-// Prints the first candidate that exists: its path, then the SVG as text or the PNG as base64.
+// Prints each found file as a MARK line with its path, then the SVG as text or the PNG as base64.
+// $1: the space's folder, $2: the repo root.
 const FIND = [
-  'for p in "$@"; do',
-  '  [ -f "$p" ] || continue',
-  '  size=$(wc -c < "$p")',
-  `  [ $size -le ${MAX_BYTES} ] || exit 3`,
-  '  printf "%s\\n" "$p"',
-  '  case "$p" in',
-  '    *.svg) cat "$p" ;;',
-  "    *) base64 < \"$p\" | tr -d '\\n' ;;",
-  "  esac",
-  "  exit 0",
-  "done",
-  "exit 1",
+  `emit() {`,
+  `  [ $(wc -c < "$1") -le ${MAX_BYTES} ] || return 1`,
+  `  printf '\\n%s %s\\n' "${MARK}" "$1"`,
+  `  case "$1" in *.svg) cat "$1" ;; *) base64 < "$1" | tr -d '\\n' ;; esac`,
+  `}`,
+  `count=0`,
+  `scan() {`,
+  `  for f in "$1"/.herdr/icons/*.svg "$1"/.herdr/icons/*.png; do`,
+  `    [ -f "$f" ] || continue`,
+  `    count=$((count + 1))`,
+  `    [ $count -le ${MAX_NAMED} ] || return 0`,
+  `    emit "$f"`,
+  `  done`,
+  `}`,
+  `scan "$1"`,
+  `[ "$1" = "$2" ] || scan "$2"`,
+  `for f in "$1/.herdr/icon.svg" "$1/.herdr/icon.png" "$2/.herdr/icon.svg" "$2/.herdr/icon.png" "$2/icon.svg" "$2/icon.png"; do`,
+  `  [ -f "$f" ] && emit "$f" && break`,
+  `done`,
+  `exit 0`,
 ].join("\n");
 
 const written = new Set();
 let cacheDir = null;
 
-// Resolves with an image path under the app home, or null when the repo has no icon.
+// Resolves with { icon, named }: the repo's own icon and the per-space-name icons (lowercased
+// names), each an image path under the app home, or null / {} when the repo has none.
 // Rejects when the machine could not be asked, so the caller can keep what it showed.
-export async function findIcon(on, cwd, top) {
-  const herdrDirs = [...new Set([cwd, top])].map((dir) => `${dir}/.herdr`);
-  const candidates = [
-    ...herdrDirs.flatMap((dir) => [`${dir}/icon.svg`, `${dir}/icon.png`]),
-    `${top}/icon.svg`,
-    `${top}/icon.png`,
-  ];
-  const found = await exec("sh", ["-c", FIND, "sh", ...candidates], { on, timeout: 10000 });
-  if (found.code === 1 || found.code === 3) return null;
+export async function findIcons(on, cwd, top) {
+  const found = await exec("sh", ["-c", FIND, "sh", cwd, top], { on, timeout: 10000 });
   if (found.code !== 0) throw new Error(found.stderr || `icon lookup exited ${found.code}`);
-  const newline = found.stdout.indexOf("\n");
-  const path = found.stdout.slice(0, newline);
-  const body = found.stdout.slice(newline + 1);
-  const svg = path.endsWith(".svg") ? body : wrapPng(body.trim());
-  return svg && isSafeSvg(svg) ? cache(svg) : null;
+  let icon = null;
+  const named = {};
+  for (const record of found.stdout.split(`\n${MARK} `).slice(1)) {
+    const newline = record.indexOf("\n");
+    const path = record.slice(0, newline);
+    const svg = toSvg(path, record.slice(newline + 1));
+    if (!svg || !isSafeSvg(svg)) continue;
+    const file = await cache(svg);
+    const name = /\/\.herdr\/icons\/([^/]+)\.(svg|png)$/.exec(path)?.[1].toLowerCase();
+    if (name) named[name] ??= file;
+    else icon ??= file;
+  }
+  return { icon, named };
+}
+
+function toSvg(path, body) {
+  return path.endsWith(".svg") ? body : wrapPng(body.trim());
 }
 
 // The renderer resamples an embedded raster smoothly, unlike a PNG drawn directly at 18 px.

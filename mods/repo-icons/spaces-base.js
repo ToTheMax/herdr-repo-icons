@@ -1,6 +1,7 @@
-// Vendored copy of Herdr's shipped `spaces` mod (herdr-app 0.1.18), with two seams:
-// `this.avatar(w, t, fill, g)` draws a space's avatar in `row()`, and each place's git
-// info carries its worktree root as `top`. Upstream code: Apache-2.0, Copyright Herdr contributors.
+// Vendored copy of Herdr's shipped `spaces` mod (herdr-app 0.1.18), with three seams:
+// `this.avatar(w, t, fill, g)` draws a space's avatar in `row()`, each place's git info
+// carries its worktree root as `top`, and `where` (a space's place key) is exported.
+// Upstream code: Apache-2.0, Copyright Herdr contributors.
 // Workspace spaces: stable colored avatars, worktrees under their checkout,
 // grouped by machine when more than one is known. After a space's name, the repo
 // its first terminal is in now, only where unusual: branch, ahead/behind. Agent state lives in the agents list, not here. Click to
@@ -34,7 +35,7 @@ const RAIL_CELL = 32;
 // stays readable instead of turning into an ellipsis next to a long branch.
 const SIDE_MIN = 48;
 const railCell = (el) => h_flex().flex_none().justify_center().child(el);
-const where = (s, ps) => JSON.stringify([s.machine ?? null, place(s, ps)]);
+export const where = (s, ps) => JSON.stringify([s.machine ?? null, place(s, ps)]);
 const base = (path) => path.replace(/\/+$/, "").split("/").pop();
 // A repo's name from its git folder: the folder holding .git, a bare repo's own
 // name, or the folder holding a hidden bare repo (<project>/.bare).

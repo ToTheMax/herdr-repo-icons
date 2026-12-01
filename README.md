@@ -10,10 +10,15 @@ avatar, on whichever machine the space runs. Nothing to configure per computer.
 
 For a space, the mod looks on the space's own machine, in this order:
 
-1. `.herdr/icon.svg` or `.herdr/icon.png` in the space's folder or its repo root
-2. `icon.svg` or `icon.png` in the repo root
+1. `.herdr/icons/<space name>.svg` or `.png` in the space's folder or its repo root,
+   matching the space's name without regard to case: one repo, an icon per part
+   (a monorepo's services, a trading repo's strategies)
+2. `.herdr/icon.svg` or `.herdr/icon.png` in the space's folder or its repo root
+3. `icon.svg` or `icon.png` in the repo root
 
-The first one found wins. Spaces outside a git repo, or in a repo without an icon,
+The first one found wins. Generate `.herdr/icons/` from wherever the project already
+defines its parts' icons, with a test that fails when the files are stale, so the two
+never drift. Spaces outside a git repo, or in a repo without an icon,
 keep Herdr's colored letter avatar. Worktree spaces keep their branch glyph under the
 main checkout, which shows the icon.
 
@@ -52,20 +57,30 @@ An icon comes from another machine, so it is treated as untrusted:
   reference outside itself (`href`, `url()`) is ignored
 - it is shown only through Herdr's `image()`, as a picture
 
-Accepted icons are cached in `mods/repo-icons/cache/`, named by a hash of their
-content, so a changed icon shows up on the next check. When a machine can't be
-reached, its spaces keep the icon they had.
+Accepted icons are cached in `.cache/repo-icons/` in the app home, named by a hash of
+their content, so a changed icon shows up on the next check. (Not in the mod's own
+folder: writing there reloads the mod.) When a machine can't be reached, its spaces
+keep the icon they had.
 
 ## How it is built
 
+The two halves meet in the shared `space.icons` map, the contract proposed in
+[herdr-app#1183](https://github.com/herdrdev/herdr-app/issues/1183):
+`{ [space id]: { kind: "image" | "emoji" | "letter", value } }`. The resolver writes
+the repo icons there, marked `source: "repo"`; the sidebar draws whatever is there. An
+entry another mod wrote (an icon picker) is drawn and never replaced. Should Herdr's own
+sidebar adopt that contract with an `image` kind, the vendored sidebar can go and the
+resolver keeps working.
+
 - `mods/repo-icons/spaces-base.js` is a vendored copy of Herdr's shipped `spaces` mod
-  (herdr-app 0.1.18, Apache-2.0) with two seams: the avatar in `row()` calls
-  `this.avatar(w, t, fill, g)`, and each place's git info keeps its worktree root as
-  `top`. Everything else (machine groups, worktrees, drag, menus, branches, the
-  compact rail) is unchanged.
-- `mods/repo-icons/main.js` subclasses it: `avatar()` shows the repo's icon and falls
-  back to the letter, and `check()` looks for the icon after the base's git check.
-- `mods/repo-icons/remote-icon.js` finds, checks and caches an icon.
+  (herdr-app 0.1.18, Apache-2.0) with three seams: the avatar in `row()` calls
+  `this.avatar(w, t, fill, g)`, each place's git info keeps its worktree root as
+  `top`, and `where` (a space's place key) is exported. Everything else (machine
+  groups, worktrees, drag, menus, branches, the compact rail) is unchanged.
+- `mods/repo-icons/main.js` subclasses it: `check()` looks for the icons after the
+  base's git check and publishes them to `space.icons`; `avatar()` draws the entry
+  and falls back to the letter.
+- `mods/repo-icons/remote-icon.js` finds, checks and caches the icons.
 
 The seam approach comes from
 [herdr-icon-mod](https://github.com/Tim-van-Oudheusden/herdr-icon-mod), which maps
