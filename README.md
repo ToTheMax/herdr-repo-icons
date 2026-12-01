@@ -10,11 +10,14 @@ avatar, on whichever machine the space runs. Nothing to configure per computer.
 
 For a space, the mod looks on the space's own machine, in this order:
 
-1. `.herdr/icons/<space name>.svg` or `.png` in the space's folder or its repo root,
+1. `.herdr/icon.local.svg` or `.png` in the space's folder or its repo root: this
+   checkout's own icon, never committed (add `.herdr/icon.local.*` to `.gitignore`).
+   An agent gives its worktree's space an icon this way.
+2. `.herdr/icons/<space name>.svg` or `.png` in the space's folder or its repo root,
    matching the space's name without regard to case: one repo, an icon per part
    (a monorepo's services, a trading repo's strategies)
-2. `.herdr/icon.svg` or `.herdr/icon.png` in the space's folder or its repo root
-3. `icon.svg` or `icon.png` in the repo root
+3. `.herdr/icon.svg` or `.herdr/icon.png` in the space's folder or its repo root
+4. `icon.svg` or `icon.png` in the repo root
 
 The first one found wins. Generate `.herdr/icons/` from wherever the project already
 defines its parts' icons, with a test that fails when the files are stale, so the two

@@ -1,4 +1,5 @@
 // The icons a repo carries, read on the space's machine through herdr-core:
+//   .herdr/icon.local.{svg,png}           this checkout's own, never committed (space's folder, then repo root)
 //   .herdr/icons/<space name>.{svg,png}   one per space name (in the space's folder or repo root)
 //   .herdr/icon.{svg,png}                 the repo's own (space's folder, then repo root)
 //   icon.{svg,png}                        the repo's own (repo root)
@@ -32,6 +33,9 @@ const FIND = [
   `}`,
   `scan "$1"`,
   `[ "$1" = "$2" ] || scan "$2"`,
+  `for f in "$1/.herdr/icon.local.svg" "$1/.herdr/icon.local.png" "$2/.herdr/icon.local.svg" "$2/.herdr/icon.local.png"; do`,
+  `  [ -f "$f" ] && emit "$f" && break`,
+  `done`,
   `for f in "$1/.herdr/icon.svg" "$1/.herdr/icon.png" "$2/.herdr/icon.svg" "$2/.herdr/icon.png" "$2/icon.svg" "$2/icon.png"; do`,
   `  [ -f "$f" ] && emit "$f" && break`,
   `done`,
@@ -41,12 +45,13 @@ const FIND = [
 const written = new Set();
 let cacheDir = null;
 
-// Resolves with { icon, named }: the repo's own icon and the per-space-name icons (lowercased
-// names), each an image path under the app home, or null / {} when the repo has none.
+// Resolves with { local, icon, named }: this checkout's own icon, the repo's own icon and the
+// per-space-name icons (lowercased names), each an image path under the app home, or null / {}.
 // Rejects when the machine could not be asked, so the caller can keep what it showed.
 export async function findIcons(on, cwd, top) {
   const found = await exec("sh", ["-c", FIND, "sh", cwd, top], { on, timeout: 10000 });
   if (found.code !== 0) throw new Error(found.stderr || `icon lookup exited ${found.code}`);
+  let local = null;
   let icon = null;
   const named = {};
   for (const record of found.stdout.split(`\n${MARK} `).slice(1)) {
@@ -57,9 +62,10 @@ export async function findIcons(on, cwd, top) {
     const file = await cache(svg);
     const name = /\/\.herdr\/icons\/([^/]+)\.(svg|png)$/.exec(path)?.[1].toLowerCase();
     if (name) named[name] ??= file;
+    else if (/\/\.herdr\/icon\.local\.(svg|png)$/.test(path)) local ??= file;
     else icon ??= file;
   }
-  return { icon, named };
+  return { local, icon, named };
 }
 
 function toSvg(path, body) {

@@ -25,9 +25,11 @@ The only difference is the 18 px avatar at the left of a space row:
 
 - Where an icon comes from, read on the space's own machine; the space folder is where
   its first terminal is now, the repo root is that folder's `--show-toplevel`:
-  1. `.herdr/icons/<space name>.svg|png` in the space folder, then in the repo root,
+  1. `.herdr/icon.local.svg|png` in the space folder, then the repo root: the checkout's
+     own, never committed;
+  2. `.herdr/icons/<space name>.svg|png` in the space folder, then in the repo root,
      matching the space's name case-insensitively;
-  2. else the repo's own: `<space folder>/.herdr/icon.svg|png`, `<repo root>/.herdr/icon.svg|png`,
+  3. else the repo's own: `<space folder>/.herdr/icon.svg|png`, `<repo root>/.herdr/icon.svg|png`,
      `<repo root>/icon.svg|png`, first found.
 - Icons are looked up after each of the sidebar's own git checks of that place (on load,
   on changes, at most every 60 s while the window is visible).
@@ -58,14 +60,14 @@ The only difference is the 18 px avatar at the left of a space row:
   - `check(key, cx)`: `await super.check(key, cx)`; skip when `this.git[key]` is null or
     `checking()`; `findIcons(on, cwd, info.top)` (keep everything on rejection); then for
     each space with `where(w, panes()) === key` and no foreign entry, set its entry to
-    `named[w.name.toLowerCase()] ?? icon` (delete it when both are null), drop `repo`
+    `local ?? named[w.name.toLowerCase()] ?? icon` (delete it when all are null), drop `repo`
     entries of spaces that no longer exist, and `setShared` only when something changed.
-- `remote-icon.js`, `findIcons(on, cwd, top)` → `{ icon, named }`:
+- `remote-icon.js`, `findIcons(on, cwd, top)` → `{ local, icon, named }`:
   - one `exec("sh", ["-c", script, "sh", cwd, top], { on, timeout: 10000 })`; the script
     prints each found file as `\n--herdr-repo-icons-- <path>\n` followed by the SVG as
     text or the PNG as base64 without newlines; files over 256 KiB are skipped; at most
     64 per-name icons; the repo root is scanned for `.herdr/icons/` only when it differs
-    from the space folder;
+    from the space folder; then the first `.herdr/icon.local.*`, then the first repo icon;
   - a PNG is wrapped as `<svg viewBox="0 0 64 64"><image width="64" height="64"
     href="data:image/png;base64,..."/></svg>` so the renderer resamples it smoothly;
   - refuse SVGs without `<svg`, or with `<script`, `<!ENTITY`, `<foreignObject`, an
@@ -100,6 +102,8 @@ The only difference is the 18 px avatar at the left of a space row:
   `herdr-app shot`); a space without one shows the letter tile.
 - Adding `.herdr/icons/<that space's name>.svg` switches that space, and only that one,
   to the new icon within a minute; removing it switches back.
+- Adding `.herdr/icon.local.svg` to one checkout switches that checkout's space to it,
+  while spaces in other checkouts of the same repo keep the repo's icon.
 - A remote space (another machine) whose repo has `icon.png` shows it, smooth.
 - An `icon.svg` containing `<script>` is ignored: the space keeps its letter.
 - An entry another mod wrote to `space.icons` (say `{ kind: "emoji", value: "🚀" }`)

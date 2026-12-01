@@ -41,8 +41,8 @@ export default class RepoIcons extends Spaces {
     this.publish(spaces().filter((w) => where(w, ps) === key), found);
   }
 
-  // A space named like one of the repo's per-name icons gets that one, else the repo's own.
-  publish(here, { icon, named }) {
+  // This checkout's local icon wins, then the repo's icon for the space's name, then the repo's own.
+  publish(here, { local, icon, named }) {
     const all = { ...(shared(ICONS) ?? {}) };
     const live = new Set(spaces().map((w) => w.id));
     let changed = false;
@@ -54,7 +54,7 @@ export default class RepoIcons extends Spaces {
     }
     for (const w of here) {
       if (all[w.id] && all[w.id].source !== "repo") continue;
-      const value = named[w.name.toLowerCase()] ?? icon;
+      const value = local ?? named[w.name.toLowerCase()] ?? icon;
       const next = value ? { kind: "image", value, source: "repo" } : undefined;
       if (JSON.stringify(all[w.id]) === JSON.stringify(next)) continue;
       if (next) all[w.id] = next;
