@@ -18,12 +18,19 @@ For a space, the mod looks on the space's own machine, in this order:
    (a monorepo's services, a trading repo's strategies)
 3. `.herdr/icon.svg` or `.herdr/icon.png` in the space's folder or its repo root
 4. `icon.svg` or `icon.png` in the repo root
+5. The GitHub owner's picture, when none of those exist and `origin` is a
+   `github.com` repository. `fetch` follows `https://github.com/<owner>.png` and
+   accepts the picture only from `https://avatars.githubusercontent.com/u/<id>`,
+   and only when the body is still a whole PNG or JPEG. Herdr's `fetch` returns
+   text, so a normal avatar is left out and the letter stays. An organization
+   and a user account use the same picture. It is asked once per owner and kept
+   for the session; a failed request is tried again after ten minutes.
 
 The first one found wins. Generate `.herdr/icons/` from wherever the project already
 defines its parts' icons, with a test that fails when the files are stale, so the two
-never drift. Spaces outside a git repo, or in a repo without an icon,
-keep Herdr's colored letter avatar. Worktree spaces keep their branch glyph under the
-main checkout, which shows the icon.
+never drift. Spaces outside a git repo, or whose `origin` is not on GitHub and that
+carry no icon, keep Herdr's colored letter avatar. Worktree spaces keep their branch
+glyph under the main checkout, which shows the icon.
 
 Use `.herdr/icon.svg` when the repo root already has an `icon.svg` that means
 something else.
@@ -51,7 +58,11 @@ at the mod yourself:
 The mod runs one `sh` per place on each check (the same 60 s rhythm as the sidebar's
 git check, only while the window is visible), on the space's machine through
 herdr-core. That script tests the candidate paths and prints the first icon it finds:
-an SVG as text, a PNG as base64. It reads nothing else and writes nothing remote.
+an SVG as text, a PNG as base64, and the `origin` URL. It reads nothing else and
+writes nothing remote. When the repo has no icon file and that URL is a github.com
+repository, the mod calls `fetch` on `https://github.com/<owner>.png`, follows the
+redirect, and keeps the picture only when the final URL is on
+`avatars.githubusercontent.com` and the body is still a whole PNG or JPEG.
 
 An icon comes from another machine, so it is treated as untrusted:
 
